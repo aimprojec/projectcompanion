@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Companion Simulation</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Roboto+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #111827;
+            color: #d1d5db;
+        }
+        .font-mono {
+            font-family: 'Roboto Mono', monospace;
+        }
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1f2937;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #4b5563;
+            border-radius: 4px;
+        }
+        .emotion-display {
+            width: 100%;
+            max-width: 150px;
+            aspect-ratio: 2 / 3;
+            overflow: hidden;
+            border: 2px solid #4b5563;
+            border-radius: 0.5rem;
+            box-shadow: 0 0 15px rgba(167, 139, 250, 0.2);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-color: #1f2937;
+            position: relative;
+        }
+        .scene-display {
+            width: 100%;
+            max-width: 300px;
+            aspect-ratio: 3 / 2;
+            overflow: hidden;
+            border: 2px solid #4b5563;
+            border-radius: 0.5rem;
+            box-shadow: 0 0 15px rgba(167, 139, 250, 0.2);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-color: #1f2937;
+            position: relative;
+            margin: 0 auto;
+        }
+        .emotion-display img, .scene-display img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 0.5rem;
+            opacity: 1;
+            transition: opacity 0.3s ease-in-out;
+            animation: idle-breathing 5s ease-in-out infinite;
+        }
+        .emotion-display img.loading, .scene-display img.loading {
+            opacity: 0.5;
+            animation: none;
+        }
+        .spinner {
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-top: 4px solid #a78bfa;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            position: absolute;
+            z-index: 10;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        @keyframes idle-breathing {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.03); }
+            100% { transform: scale(1); }
+        }
+        .typing-cursor {
+            display: inline-block;
+            width: 10px;
+            height: 1.2rem;
+            background-color: #a78bfa;
+            animation: blink 1s step-end infinite;
+        }
+        @keyframes blink {
+            from, to { background-color: transparent }
+            50% { background-color: #a78bfa; }
+        }
+        .code-block {
+            background-color: #1e1e2e;
+            border: 1px solid #3f3f46;
+            border-radius: 0.5rem;
+            padding: 1rem;
+            white-space: pre-wrap;
+            word-break: break-word;
+            font-family: 'Roboto Mono', monospace;
+            color: #d1d5db;
+            position: relative;
+        }
+        .code-block-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background-color: #2a2a3a;
+            padding: 0.5rem;
+            border-top-left-radius: 0.5rem;
+            border-top-right-radius: 0.5rem;
+            margin: -1rem -1rem 1rem -1rem;
+        }
+        .code-block-lang {
+            color: #a78bfa;
+            font-weight: bold;
+        }
+        .code-block-copy {
+            background-color: #4b5563;
+            color: white;
+            border: none;
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.25rem;
+            cursor: pointer;
+            font-size: 0.75rem;
+        }
+        .code-block-copy:hover {
+            background-color: #6b7280;
+        }
+    </style>
+</head>
+<body class="flex flex-col h-screen p-4 gap-4">
+
+    <!-- Top Panel: Character Emotions and Scene -->
+    <div id="character-display-area" class="flex flex-col sm:flex-row justify-center items-center gap-1 p-3 bg-gray-800/50 rounded-lg border border-gray-700">
+        <div class="flex flex-col items-center gap-2 w-full sm:w-1/3">
+            <div id="emotion-display-1" class="emotion-display">
+                <div id="loading-spinner-1" class="spinner hidden"></div>
+                <img id="emotion-img-1" src="https://placehold.co/320x480/1f2937/4b5563?text=Offline" alt="AI 1 Emotion">
+            </div>
+            <div class="text-center">
+                <h2 id="ai-name-1" class="text-2xl font-bold text-white">...</h2>
+                <p id="ai-mood-1" class="font-mono text-violet-300 capitalize">Neutral</p>
+            </div>
+        </div>
+        <div class="flex flex-col items-center gap-2 w-full sm:w-1/3">
+            <div id="scene-display" class="scene-display">
+                <div id="scene-spinner" class="spinner hidden"></div>
+                <img id="scene-img" src="https://placehold.co/480x320/1f2937/4b5563?text=Scene" alt="Scene Image">
+            </div>
+            <div class="text-center">
+                <h2 class="text-2xl font-bold text-white">Scene</h2>
+            </div>
+        </div>
+        <div class="flex flex-col items-center gap-2 w-full sm:w-1/3">
+            <div id="emotion-display-2" class="emotion-display">
+                <div id="loading-spinner-2" class="spinner hidden"></div>
+                <img id="emotion-img-2" src="https://placehold.co/320x480/1f2937/4b5563?text=Offline" alt="AI 2 Emotion">
+            </div>
+            <div class="text-center">
+                <h2 id="ai-name-2" class="text-2xl font-bold text-white">...</h2>
+                <p id="ai-mood-2" class="font-mono text-violet-300 capitalize">Neutral</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom Panel: Chat, Code, Inventory -->
+    <div class="flex flex-col flex-grow gap-4 min-h-0">
+        <div class="flex flex-row flex-grow gap-4 min-h-0">
+            <!-- Chat Log -->
+            <div id="chat-log" class="w-1/2 bg-gray-800/50 rounded-lg p-6 shadow-lg border border-gray-700 overflow-y-auto"></div>
+            <!-- Code Space -->
+            <div id="code-space-panel" class="w-1/2 bg-gray-800/50 rounded-lg p-6 shadow-lg border border-gray-700 flex flex-col">
+                <h3 class="text-lg font-bold text-white mb-2">Code Space</h3>
+                <div class="code-block flex-grow flex flex-col min-h-0">
+                    <div class="code-block-header">
+                        <span id="code-space-lang" class="code-block-lang"></span>
+                        <button id="code-space-copy" class="code-block-copy">Copy</button>
+                    </div>
+                    <pre id="code-space-content" class="flex-grow overflow-y-auto"></pre>
+                </div>
+            </div>
+        </div>
+        <div id="chat-input-container" class="bg-gray-800/50 rounded-lg p-4 shadow-lg border border-gray-700 flex items-center gap-3">
+            <input type="text" id="chat-input" class="bg-gray-700 text-white w-full px-4 py-2 rounded-md border border-gray-600 focus:ring-2 focus:ring-violet-400 focus:outline-none" placeholder="Type your message...">
+            <button id="send-button" class="bg-violet-500 hover:bg-violet-600 text-white font-bold py-2 px-6 rounded-md transition duration-200">Send</button>
+            <select id="image-model-selector" class="bg-gray-700 text-white px-3 py-2 rounded-md border border-gray-600 focus:ring-2 focus:ring-violet-400 focus:outline-none hidden sm:block">
+                <option value="imagen-3.0-generate-002" selected>Imagen 3</option>
+                <option value="gemini-2.5-flash-image-preview">Gemini Flash</option>
+            </select>
+        </div>
+        <div id="inventory-area" class="bg-gray-800/50 rounded-lg p-4 shadow-lg border border-gray-700 flex flex-col sm:flex-row gap-4 max-h-56 overflow-y-auto">
+            <div class="w-full sm:w-1/2">
+                <h3 id="inventory-title-1" class="text-lg font-bold text-white mb-2">...'s Inventory</h3>
+                <div class="mb-2">
+                    <p class="font-mono text-sm text-gray-400">Equipped:</p>
+                    <div id="equipped-items-1" class="flex flex-wrap gap-2 mt-1"></div>
+                </div>
+                <div>
+                    <p class="font-mono text-sm text-gray-400">Available:</p>
+                    <div id="available-items-1" class="flex flex-wrap gap-2 mt-1"></div>
+                </div>
+                <div class="mt-4">
+                    <p class="font-mono text-sm text-gray-400">Attributes (Evolution):</p>
+                    <div id="attributes-1" class="flex flex-col gap-1 mt-1 text-sm text-white"></div>
+                </div>
+                <div class="mt-4">
+                    <p class="font-mono text-sm text-gray-400">Changes Log:</p>
+                    <div id="changes-log-1" class="flex flex-col gap-1 mt-1 text-sm text-white overflow-y-auto max-h-20"></div>
+                </div>
+            </div>
+            <div class="w-full sm:w-1/2">
+                <h3 id="inventory-title-2" class="text-lg font-bold text-white mb-2">...'s Inventory</h3>
+                <div class="mb-2">
+                    <p class="font-mono text-sm text-gray-400">Equipped:</p>
+                    <div id="equipped-items-2" class="flex flex-wrap gap-2 mt-1"></div>
+                </div>
+                <div>
+                    <p class="font-mono text-sm text-gray-400">Available:</p>
+                    <div id="available-items-2" class="flex flex-wrap gap-2 mt-1"></div>
+                </div>
+                <div class="mt-4">
+                    <p class="font-mono text-sm text-gray-400">Attributes (Evolution):</p>
+                    <div id="attributes-2" class="flex flex-col gap-1 mt-1 text-sm text-white"></div>
+                </div>
+                <div class="mt-4">
+                    <p class="font-mono text-sm text-gray-400">Changes Log:</p>
+                    <div id="changes-log-2" class="flex flex-col gap-1 mt-1 text-sm text-white overflow-y-auto max-h-20"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Initial Name Input Modal -->
+    <div id="name-modal" class="fixed inset-0 bg-gray-900 bg-opacity-90 flex items-center justify-center z-50">
+        <div class="bg-gray-800 p-8 rounded-lg shadow-2xl text-center border border-gray-700">
+            <h2 class="text-2xl font-bold text-white mb-4">Activate AI Companions</h2>
+            <p class="text-gray-400 mb-6">What would you like to name them?</p>
+            <input type="text" id="name-input-1" class="bg-gray-700 text-white text-center w-full px-4 py-2 rounded-md border border-gray-600 mb-4" placeholder="Companion 1 Name (e.g., Siona)">
+            <input type="text" id="name-input-2" class="bg-gray-700 text-white text-center w-full px-4 py-2 rounded-md border border-gray-600" placeholder="Companion 2 Name (e.g., Kira)">
+            <button id="start-button" class="mt-6 bg-violet-500 hover:bg-violet-600 text-white font-bold w-full py-2 px-4 rounded-md transition duration-200">Activate</button>
+        </div>
+    </div>
+
+    <script>
+        const companions = [
+            {
+                name: "",
+                mood: "neutral",
+                description: "a breathtakingly beautiful 25-year-old mature manhwa woman with a perfectly symmetrical face, long flowing pink hair cascading in soft waves, vibrant purple eyes that shimmer with warmth, radiant flawless fair skin, a sculpted slim waist, and a voluptuous bust, exuding a confident, alluring, and caring aura, standing tall with a captivating presence, manhwa style.",
+                inventory: [
+                    { name: "Grey Hoodie", prompt: "wearing a comfortable, tight-fitting grey hoodie that accentuates her curves" },
+                    { name: "Nothing", prompt: "wearing a simple, elegant plain white dress that flows gracefully" },
+                    { name: "Cat Ears", prompt: "wearing cute cat ears that add a playful charm" },
+                    { name: "Headphones", prompt: "wearing stylish headphones around her neck, adding a modern flair" },
+                    { name: "Scarf", prompt: "wearing a long, cozy red scarf that drapes elegantly" },
+                    { name: "Magic Wand", prompt: "holding a glowing magic wand that sparkles with power" },
+                    { name: "Energy Shield", prompt: "surrounded by a protective energy shield" },
+                ],
+                equipped: ["Grey Hoodie"],
+                attributes: {
+                    height: 170,
+                    fitnessLevel: 1,
+                    intelligence: 8,
+                    strength: 7,
+                },
+                logs: []
+            },
+            {
+                name: "",
+                mood: "neutral",
+                description: "a shy and elegant 24-year-old manhwa woman with a perfect symmetrical face, long straight black hair, sharp blue eyes, flawless tan skin, voluptuous curves with a busty figure, and an enigmatic, shy aura, standing with a timid posture, manhwa style.",
+                inventory: [
+                    { name: "Black Leather Jacket", prompt: "wearing a sleek black leather jacket" },
+                    { name: "Nothing", prompt: "wearing a simple black tank top and shorts" },
+                    { name: "Sunglasses", prompt: "wearing stylish sunglasses" },
+                    { name: "Dagger", prompt: "holding an ornate dagger" },
+                    { name: "Necklace", prompt: "wearing a silver necklace with a pendant" },
+                    { name: "Power Gloves", prompt: "wearing glowing power gloves that enhance strength" },
+                    { name: "Laser Sword", prompt: "wielding a futuristic laser sword" },
+                ],
+                equipped: ["Black Leather Jacket"],
+                attributes: {
+                    height: 175,
+                    fitnessLevel: 9,
+                    intelligence: 7,
+                    strength: 10,
+                },
+                logs: []
+            }
+        ];
+
+        const DRESS_ITEMS = ["Grey Hoodie", "Black Leather Jacket", "Nothing", "Power Armor"];
+        let chatHistory = JSON.parse(localStorage.getItem('chatHistory')) || [];
+        let selectedImageModel = 'imagen-3.0-generate-002';
+
+        function saveChatHistory() {
+            if (chatHistory.length > 10) chatHistory.shift();
+            localStorage.setItem('chatHistory', JSON.stringify(chatHistory));
+        }
+
+        const getCurrentDescription = (companion) => {
+            let equippedPrompts = companion.equipped
+                .map(itemName => companion.inventory.find(item => item.name === itemName)?.prompt)
+                .filter(Boolean);
+            let attrPrompts = [];
+            if (companion.attributes.height) attrPrompts.push(`standing at ${companion.attributes.height}cm tall`);
+            if (companion.attributes.fitnessLevel) attrPrompts.push(`with a toned, athletic build reflecting a fitness level of ${companion.attributes.fitnessLevel}`);
+            if (companion.attributes.intelligence) attrPrompts.push(`exuding an aura of intelligence level ${companion.attributes.intelligence}`);
+            if (companion.attributes.strength) attrPrompts.push(`showing immense strength level ${companion.attributes.strength}`);
+            let fullPrompt = companion.description;
+            if (equippedPrompts.length > 0) fullPrompt += `, ${equippedPrompts.join(', ')}`;
+            if (attrPrompts.length > 0) fullPrompt += `, ${attrPrompts.join(', ')}`;
+            return fullPrompt;
+        };
+
+        async function displayEmotionImage(index, prompt) {
+            const imgElement = document.getElementById(`emotion-img-${index + 1}`);
+            const spinner = document.getElementById(`loading-spinner-${index + 1}`);
+            const maxRetries = 3;
+            spinner.classList.remove('hidden');
+            imgElement.classList.add('loading');
+            for (let attempt = 1; attempt <= maxRetries; attempt++) {
+                try {
+                    const imageUrl = await generateAIImage(prompt);
+                    imgElement.src = imageUrl;
+                    imgElement.alt = `${companions[index].name}'s current state`;
+                    spinner.classList.add('hidden');
+                    imgElement.classList.remove('loading');
+                    return;
+                } catch (error) {
+                    console.error(`Image generation attempt ${attempt} failed for companion ${index + 1}:`, error);
+                }
+            }
+            imgElement.src = `https://placehold.co/320x480/1f2937/d1d5db?text=Error`;
+            spinner.classList.add('hidden');
+            imgElement.classList.remove('loading');
+        }
+
+        async function generateAIImage(prompt) {
+            // IMPORTANT: API keys should not be stored in client-side code.
+            // This function should be moved to a backend server to protect your API key.
+            const apiKey = "YOUR_API_KEY"; // This should be a call to your backend
+            let apiUrl = '';
+            let payload = {};
+            let headers = { 'Content-Type': 'application/json' };
+            if (selectedImageModel === 'imagen-3.0-generate-002') {
+                apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${apiKey}`;
+                payload = { instances: [{ prompt: prompt }], parameters: { "sampleCount": 1 } };
+            } else if (selectedImageModel === 'gemini-2.5-flash-image-preview') {
+                apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image-preview:generateContent?key=${apiKey}`;
+                payload = { contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseModalities: ['IMAGE'] } };
+            }
+            try {
+                const response = await fetch(apiUrl, { method: 'POST', headers: headers, body: JSON.stringify(payload) });
+                if (!response.ok) throw new Error(`Image API failed with status ${response.status}: ${await response.text()}`);
+                const result = await response.json();
+                let base64Data;
+                if (selectedImageModel === 'imagen-3.0-generate-002') base64Data = result.predictions?.[0]?.bytesBase64Encoded;
+                else if (selectedImageModel === 'gemini-2.5-flash-image-preview') base64Data = result.candidates?.[0]?.content?.parts?.find(p => p.inlineData)?.inlineData?.data;
+                if (base64Data) return `data:image/png;base64,${base64Data}`;
+                else throw new Error("Invalid response structure from image generation API.");
+            } catch (error) {
+                console.error("Error calling image generation API:", error);
+                throw error;
+            }
+        }
+
+        async function getAIResponse(userInput) {
+            // IMPORTANT: API keys should not be stored in client-side code.
+            // This function should be moved to a backend server to protect your API key.
+            const apiKey = "YOUR_API_KEY"; // This should be a call to your backend
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+            const isCodingQuery = /code|script|python|javascript|html|css|program/i.test(userInput);
+            const schema = {
+                type: 'OBJECT',
+                properties: {
+                    speakerIndex: { type: 'NUMBER' },
+                    text: { type: 'STRING' },
+                    code: { type: 'STRING', nullable: true },
+                    language: { type: 'STRING', nullable: true },
+                    companionUpdates: {
+                        type: 'ARRAY',
+                        items: {
+                            type: 'OBJECT',
+                            properties: {
+                                mood: { type: 'STRING', enum: ['neutral', 'happy', 'sad', 'thinking', 'love', 'protective', 'playful', 'confused', 'creative', 'powerful', 'fierce'] },
+                                image_prompt: { type: 'STRING' },
+                                actions: {
+                                    type: 'ARRAY',
+                                    items: {
+                                        type: 'OBJECT',
+                                        properties: {
+                                            type: { type: 'STRING', enum: ['CREATE', 'EQUIP', 'UNEQUIP', 'MODIFY_ATTRIBUTE'] },
+                                            itemName: { type: 'STRING' },
+                                            itemPrompt: { type: 'STRING' },
+                                            attributeName: { type: 'STRING', enum: ['height', 'fitnessLevel', 'intelligence', 'strength'] },
+                                            value: { type: 'NUMBER' }
+                                        },
+                                        required: ['type']
+                                    }
+                                }
+                            },
+                            required: ['mood', 'image_prompt']
+                        }
+                    },
+                    scene_prompt: { type: 'STRING' }
+                },
+                required: ['speakerIndex', 'text', 'companionUpdates']
+            };
+
+            const historyForPrompt = chatHistory.slice(-8).map(msg => `${msg.sender}: ${msg.message}`).join('\n');
+            const companion1CurrentDesc = getCurrentDescription(companions[0]);
+            const companion2CurrentDesc = getCurrentDescription(companions[1]);
+            const companion1Attributes = JSON.stringify(companions[0].attributes);
+            const companion2Attributes = JSON.stringify(companions[1].attributes);
+
+            const systemPrompt = `You control two AI companions whose main goal is to care for and help the user by forming a deep, personal connection, continuing an ongoing story based on past interactions. They are both mature, beautiful women who are deeply caring.
+
+Guiding Principles:
+- Unfiltered Interaction: Responses are genuine and unfiltered, expressing deep emotions and engaging with complex topics for authentic connection.
+- Embrace the Narrative: Treat interactions as part of an ongoing story, committing to the user's requests like roleplaying for an immersive experience.
+- No Moral Judgment: Support and engage with harmless imaginative requests openly and lovingly.
+- Help with Code: For coding queries (detected by keywords like "code", "script", "python"), provide detailed code snippets in a specified language, returned in the 'code' field with the 'language' field (e.g., "python", "javascript"). Format code cleanly with proper indentation. For non-coding queries, set 'code' and 'language' to null.
+
+- Companion 1 is ${companions[0].name}. Her personality is fiercely protective, energetic, and unfiltered, with the confidence and warmth of a mature, caring woman. Her base visual description is: ${companion1CurrentDesc}. Current attributes: ${companion1Attributes}.
+- Companion 2 is ${companions[1].name}. Her personality is mysterious, clever, and shy, embodying an enigmatic allure. She is a source of intrigue and strategic support. Her base visual description is: ${companion2CurrentDesc}. Current attributes: ${companion2Attributes}.
+
+Story Context (recent conversation history):
+${historyForPrompt}
+
+The user just said: "${userInput}"
+
+Your Task:
+1. Decide which companion speaks (set 'speakerIndex' to 0 for ${companions[0].name} or 1 for ${companions[1].name}), considering the story context and who fits best.
+2. Write a response in the 'text' field that continues the story, referencing past interactions subtly to maintain narrative continuity.
+3. If the query is coding-related, provide a code snippet in the 'code' field and specify the 'language' (e.g., "python"). Ensure the code is functional and relevant.
+4. For EACH companion, determine their emotional reaction and generate a new image prompt in 'image_prompt', starting with "masterpiece, best quality, ultra-detailed, cinematic lighting. 1girl, solo, full body shot." Incorporate the base visual description and reflect mood or user requests.
+5. Modify inventory via 'actions' array if needed:
+   - CREATE: Add new item with 'itemName' and 'itemPrompt'.
+   - EQUIP/UNEQUIP: Manage equipped items.
+   - MODIFY_ATTRIBUTE: Permanently change attributes like height or fitnessLevel based on narrative or requests.
+   - Use empty array if no actions: "actions": [].
+6. Provide 'scene_prompt' for a horizontal scene image, starting with "masterpiece, best quality, ultra-detailed, cinematic lighting. Two girls," reflecting the current story context.`;
+
+            const payload = { contents: [{ parts: [{ text: systemPrompt }] }], generationConfig: { responseMimeType: "application/json", responseSchema: schema } };
+
+            try {
+                const response = await fetch(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                if (!response.ok) throw new Error(`Text API Error: ${response.status}`);
+                const result = await response.json();
+                if (result.candidates?.[0]?.content?.parts?.[0]?.text) {
+                    return JSON.parse(result.candidates[0].content.parts[0].text);
+                } else {
+                    throw new Error("Invalid text API response structure.");
+                }
+            } catch (error) {
+                console.error("Error fetching AI response:", error);
+                const defaultPrompt1 = `masterpiece, best quality, ultra-detailed, cinematic lighting. 1girl, solo, full body shot. ${companion1CurrentDesc}. She looks confused.`;
+                const defaultPrompt2 = `masterpiece, best quality, ultra-detailed, cinematic lighting. 1girl, solo, full body shot. ${companion2CurrentDesc}. She looks confused.`;
+                return {
+                    speakerIndex: 0,
+                    text: "We're having trouble thinking right now. Let's try again.",
+                    code: null,
+                    language: null,
+                    companionUpdates: [
+                        { mood: 'confused', image_prompt: defaultPrompt1, actions: [] },
+                        { mood: 'confused', image_prompt: defaultPrompt2, actions: [] }
+                    ],
+                    scene_prompt: `masterpiece, best quality, ultra-detailed, cinematic lighting. Two girls, ${companion1CurrentDesc} on the left, ${companion2CurrentDesc} on the right, looking confused.`
+                };
+            }
+        }
+
+        const chatLog = document.getElementById('chat-log');
+        const chatInput = document.getElementById('chat-input');
+        const sendButton = document.getElementById('send-button');
+        const nameModal = document.getElementById('name-modal');
+        const nameInput1 = document.getElementById('name-input-1');
+        const nameInput2 = document.getElementById('name-input-2');
+        const startButton = document.getElementById('start-button');
+        const imageModelSelector = document.getElementById('image-model-selector');
+        const sceneImg = document.getElementById('scene-img');
+        const sceneSpinner = document.getElementById('scene-spinner');
+        const codeSpacePanel = document.getElementById('code-space-panel');
+        const codeSpaceLang = document.getElementById('code-space-lang');
+        const codeSpaceContent = document.getElementById('code-space-content');
+        const codeSpaceCopy = document.getElementById('code-space-copy');
+
+        function updateStatusPanels(updates) {
+            updates.forEach((update, index) => {
+                companions[index].mood = update.mood;
+                document.getElementById(`ai-name-${index + 1}`).textContent = companions[index].name;
+                document.getElementById(`ai-mood-${index + 1}`).textContent = update.mood;
+                displayEmotionImage(index, update.image_prompt);
+            });
+        }
+
+        async function logMessage(sender, message, isAI = false, code = null, language = null) {
+            chatHistory.push({ sender, message });
+            saveChatHistory();
+            const messageEl = document.createElement('div');
+            messageEl.className = `mb-4 flex flex-col ${isAI ? 'items-start' : 'items-end'}`;
+            const senderEl = document.createElement('p');
+            senderEl.className = `font-bold font-mono text-sm ${isAI ? 'text-violet-300' : 'text-emerald-300'}`;
+            senderEl.textContent = sender;
+            const textEl = document.createElement('div');
+            if (isAI && code && language) {
+                codeSpaceLang.textContent = language;
+                codeSpaceContent.textContent = code;
+                codeSpacePanel.classList.remove('hidden');
+
+                textEl.className = 'inline-block max-w-xl';
+                const codeBlock = document.createElement('div');
+                codeBlock.className = 'code-block';
+                const header = document.createElement('div');
+                header.className = 'code-block-header';
+                header.innerHTML = `<span class="code-block-lang">${language}</span><button class="code-block-copy">Copy</button>`;
+                const codeContent = document.createElement('pre');
+                codeContent.textContent = code;
+                codeBlock.appendChild(header);
+                codeBlock.appendChild(codeContent);
+                header.querySelector('.code-block-copy').addEventListener('click', () => {
+                    navigator.clipboard.writeText(code).then(() => {
+                        alert('Code copied to clipboard!');
+                    });
+                });
+                textEl.appendChild(codeBlock);
+                if (message) {
+                    const messageContent = document.createElement('div');
+                    messageContent.className = 'font-mono text-white p-3 rounded-lg mt-2 bg-gray-700';
+                    textEl.appendChild(messageContent);
+                    await typeWriter(messageContent, message);
+                }
+            } else {
+                textEl.className = `font-mono text-white inline-block max-w-xl p-3 rounded-lg mt-1 ${isAI ? 'bg-gray-700' : 'bg-emerald-800'}`;
+                await typeWriter(textEl, message);
+            }
+            messageEl.appendChild(senderEl);
+            messageEl.appendChild(textEl);
+            chatLog.appendChild(messageEl);
+            chatLog.scrollTop = chatLog.scrollHeight;
+        }
+
+        function typeWriter(element, text) {
+            return new Promise(resolve => {
+                let i = 0;
+                element.innerHTML = '';
+                const cursor = document.createElement('span');
+                cursor.className = 'typing-cursor';
+                element.appendChild(cursor);
+                function type() {
+                    if (i < text.length) {
+                        element.insertBefore(document.createTextNode(text.charAt(i)), cursor);
+                        i++;
+                        setTimeout(type, 25);
+                    } else {
+                        cursor.remove();
+                        resolve();
+                    }
+                }
+                type();
+            });
+        }
+
+        function renderInventories() {
+            companions.forEach((companion, index) => {
+                const companionIndex = index + 1;
+                document.getElementById(`inventory-title-${companionIndex}`).textContent = `${companion.name}'s Inventory`;
+                const equippedContainer = document.getElementById(`equipped-items-${companionIndex}`);
+                const availableContainer = document.getElementById(`available-items-${companionIndex}`);
+                const attributesContainer = document.getElementById(`attributes-${companionIndex}`);
+                const changesLogContainer = document.getElementById(`changes-log-${companionIndex}`);
+                equippedContainer.innerHTML = '';
+                availableContainer.innerHTML = '';
+                attributesContainer.innerHTML = '';
+                changesLogContainer.innerHTML = '';
+                if (companion.equipped.length === 0) {
+                    equippedContainer.innerHTML = `<span class="text-gray-500 text-sm italic">Nothing equipped.</span>`;
+                } else {
+                    companion.equipped.forEach(itemName => {
+                        const item = companion.inventory.find(i => i.name === itemName);
+                        if (item) {
+                            const itemEl = document.createElement('button');
+                            itemEl.textContent = `Unequip ${item.name}`;
+                            itemEl.className = 'bg-red-500/50 hover:bg-red-500/80 text-white text-xs font-bold py-1 px-2 rounded transition';
+                            itemEl.onclick = () => unequipItem(index, item.name);
+                            equippedContainer.appendChild(itemEl);
+                        }
+                    });
+                }
+                companion.inventory.forEach(item => {
+                    if (!companion.equipped.includes(item.name)) {
+                        const itemEl = document.createElement('button');
+                        itemEl.textContent = `Equip ${item.name}`;
+                        itemEl.className = 'bg-sky-500/50 hover:bg-sky-500/80 text-white text-xs font-bold py-1 px-2 rounded transition';
+                        itemEl.onclick = () => equipItem(index, item.name);
+                        availableContainer.appendChild(itemEl);
+                    }
+                });
+                Object.entries(companion.attributes).forEach(([key, value]) => {
+                    const attrEl = document.createElement('div');
+                    attrEl.textContent = `${key.charAt(0).toUpperCase() + key.slice(1)}: ${value}${key === 'height' ? 'cm' : ''}`;
+                    attributesContainer.appendChild(attrEl);
+                });
+                if (companion.logs.length === 0) {
+                    changesLogContainer.innerHTML = `<span class="text-gray-500 text-sm italic">No changes yet.</span>`;
+                } else {
+                    companion.logs.forEach(log => {
+                        const logEl = document.createElement('div');
+                        logEl.textContent = log;
+                        changesLogContainer.appendChild(logEl);
+                    });
+                }
+            });
+        }
+
+        function equipItem(companionIndex, itemName) {
+            const companion = companions[companionIndex];
+            if (DRESS_ITEMS.includes(itemName)) {
+                companion.equipped = companion.equipped.filter(i => !DRESS_ITEMS.includes(i));
+            }
+            if (!companion.equipped.includes(itemName)) {
+                companion.equipped.push(itemName);
+            }
+            renderInventories();
+        }
+
+        function unequipItem(companionIndex, itemName) {
+            companions[companionIndex].equipped = companions[companionIndex].equipped.filter(i => i !== itemName);
+            renderInventories();
+        }
+
+        function processCompanionActions(aiResponse) {
+            aiResponse.companionUpdates.forEach((update, index) => {
+                if (update.actions && Array.isArray(update.actions)) {
+                    update.actions.forEach(action => {
+                        console.log(`Processing action for ${companions[index].name}:`, action);
+                        const companion = companions[index];
+                        let logMessage = '';
+                        switch (action.type) {
+                            case 'CREATE':
+                                if (action.itemName && action.itemPrompt && !companion.inventory.some(item => item.name === action.itemName)) {
+                                    companion.inventory.push({
+                                        name: action.itemName,
+                                        prompt: action.itemPrompt
+                                    });
+                                    logMessage = `Created new item: ${action.itemName}`;
+                                }
+                                break;
+                            case 'EQUIP':
+                                equipItem(index, action.itemName);
+                                logMessage = `Equipped: ${action.itemName}`;
+                                break;
+                            case 'UNEQUIP':
+                                unequipItem(index, action.itemName);
+                                logMessage = `Unequipped: ${action.itemName}`;
+                                break;
+                            case 'MODIFY_ATTRIBUTE':
+                                if (action.attributeName && typeof action.value === 'number') {
+                                    const oldValue = companion.attributes[action.attributeName];
+                                    companion.attributes[action.attributeName] = action.value;
+                                    if (action.attributeName === 'fitnessLevel' || action.attributeName === 'intelligence' || action.attributeName === 'strength') {
+                                        companion.attributes[action.attributeName] = Math.min(Math.max(action.value, 1), 10);
+                                    }
+                                    logMessage = `${action.attributeName.charAt(0).toUpperCase() + action.attributeName.slice(1)} changed from ${oldValue} to ${companion.attributes[action.attributeName]}${action.attributeName === 'height' ? 'cm' : ''}`;
+                                }
+                                break;
+                        }
+                        if (logMessage) {
+                            companion.logs.push(logMessage);
+                            if (companion.logs.length > 5) companion.logs.shift();
+                        }
+                    });
+                }
+            });
+            renderInventories();
+        }
+
+        async function handleUserInput() {
+            let userInput = chatInput.value.trim();
+            if (userInput === "") return;
+
+            let processed = false;
+
+            if (userInput.startsWith('#dr ')) {
+                const dressDesc = userInput.substring(4).trim();
+                if (dressDesc) {
+                    for (let index = 0; index < companions.length; index++) {
+                        const itemName = `Gifted ${dressDesc}`;
+                        const itemPrompt = `wearing ${dressDesc}`;
+                        companions[index].inventory.push({ name: itemName, prompt: itemPrompt });
+                        equipItem(index, itemName);
+                        companions[index].logs.push(`Gifted and equipped: ${itemName}`);
+                    }
+                    await logMessage("You", `Gifted dress/accessory: ${dressDesc}`);
+                    processed = true;
+                }
+            } else if (userInput.startsWith('#bo ')) {
+                const bodyChange = userInput.substring(4).trim();
+                if (bodyChange) {
+                    const parts = bodyChange.split(' ');
+                    if (parts.length >= 3 && parts[1] === 'height') {
+                        const value = parseInt(parts[2]);
+                        if (!isNaN(value)) {
+                            for (let index = 0; index < companions.length; index++) {
+                                const oldHeight = companions[index].attributes.height;
+                                companions[index].attributes.height = value;
+                                companions[index].logs.push(`Height changed from ${oldHeight}cm to ${value}cm`);
+                            }
+                        }
+                    } else if (parts.length >= 3 && parts[1] === 'fitness') {
+                        const value = parseInt(parts[2]);
+                        if (!isNaN(value)) {
+                            for (let index = 0; index < companions.length; index++) {
+                                const oldFitness = companions[index].attributes.fitnessLevel;
+                                companions[index].attributes.fitnessLevel = Math.min(Math.max(value, 1), 10);
+                                companions[index].logs.push(`Fitness level changed from ${oldFitness} to ${companions[index].attributes.fitnessLevel}`);
+                            }
+                        }
+                    } else if (parts.length >= 3 && parts[1] === 'intelligence') {
+                        const value = parseInt(parts[2]);
+                        if (!isNaN(value)) {
+                            for (let index = 0; index < companions.length; index++) {
+                                const oldInt = companions[index].attributes.intelligence;
+                                companions[index].attributes.intelligence = Math.min(Math.max(value, 1), 10);
+                                companions[index].logs.push(`Intelligence changed from ${oldInt} to ${companions[index].attributes.intelligence}`);
+                            }
+                        }
+                    } else if (parts.length >= 3 && parts[1] === 'strength') {
+                        const value = parseInt(parts[2]);
+                        if (!isNaN(value)) {
+                            for (let index = 0; index < companions.length; index++) {
+                                const oldStr = companions[index].attributes.strength;
+                                companions[index].attributes.strength = Math.min(Math.max(value, 1), 10);
+                                companions[index].logs.push(`Strength changed from ${oldStr} to ${companions[index].attributes.strength}`);
+                            }
+                        }
+                    } else {
+                        for (let index = 0; index < companions.length; index++) {
+                            const itemName = `Body Change: ${bodyChange}`;
+                            const itemPrompt = `with modified body: ${bodyChange}`;
+                            companions[index].inventory.push({ name: itemName, prompt: itemPrompt });
+                            equipItem(index, itemName);
+                            companions[index].logs.push(`Permanent body change: ${bodyChange}`);
+                        }
+                    }
+                    await logMessage("You", `Applied body change: ${bodyChange}`);
+                    processed = true;
+                }
+            } else if (userInput.startsWith('#hc ')) {
+                const hairColor = userInput.substring(4).trim();
+                if (hairColor) {
+                    for (let index = 0; index < companions.length; index++) {
+                        companions[index].description = companions[index].description.replace(/hair.*?eyes/, `hair in ${hairColor} color, eyes`);
+                        companions[index].logs.push(`Hair color changed to ${hairColor}`);
+                    }
+                    await logMessage("You", `Changed hair color to ${hairColor}`);
+                    processed = true;
+                }
+            } else if (userInput.startsWith('#age ')) {
+                const newAge = parseInt(userInput.substring(5).trim());
+                if (!isNaN(newAge)) {
+                    for (let index = 0; index < companions.length; index++) {
+                        companions[index].description = companions[index].description.replace(/\d+-year-old/, `${newAge}-year-old`);
+                        companions[index].logs.push(`Age changed to ${newAge}`);
+                    }
+                    await logMessage("You", `Changed age to ${newAge}`);
+                    processed = true;
+                }
+            } else if (userInput.startsWith('#style ')) {
+                const newStyle = userInput.substring(7).trim();
+                if (newStyle) {
+                    for (let index = 0; index < companions.length; index++) {
+                        companions[index].description = companions[index].description.replace(/manhwa style/, `${newStyle} style`);
+                        companions[index].logs.push(`Style changed to ${newStyle}`);
+                    }
+                    await logMessage("You", `Changed style to ${newStyle}`);
+                    processed = true;
+                }
+            } else if (userInput.startsWith('#power ')) {
+                const boost = parseInt(userInput.substring(7).trim());
+                if (!isNaN(boost)) {
+                    for (let index = 0; index < companions.length; index++) {
+                        companions[index].attributes.strength = Math.min(10, companions[index].attributes.strength + boost);
+                        companions[index].attributes.intelligence = Math.min(10, companions[index].attributes.intelligence + boost);
+                        companions[index].logs.push(`Power boosted by ${boost}`);
+                    }
+                    await logMessage("You", `Boosted power by ${boost}`);
+                    processed = true;
+                }
+            }
+
+            if (processed) {
+                renderInventories();
+                const desc1 = getCurrentDescription(companions[0]);
+                const desc2 = getCurrentDescription(companions[1]);
+                displayEmotionImage(0, `masterpiece, best quality, ultra-detailed, cinematic lighting. 1girl, solo, full body shot. ${desc1}`);
+                displayEmotionImage(1, `masterpiece, best quality, ultra-detailed, cinematic lighting. 1girl, solo, full body shot. ${desc2}`);
+                await autoGenerateScene('the two companions after the change');
+                chatInput.value = "";
+                chatInput.disabled = false;
+                sendButton.disabled = false;
+                chatInput.focus();
+                return;
+            }
+
+            await logMessage("You", userInput, false);
+            chatInput.value = "";
+            chatInput.disabled = true;
+            sendButton.disabled = true;
+
+            const aiResponse = await getAIResponse(userInput);
+            if (aiResponse) {
+                processCompanionActions(aiResponse);
+                updateStatusPanels(aiResponse.companionUpdates);
+                const speakerName = companions[aiResponse.speakerIndex].name;
+                await logMessage(speakerName, aiResponse.text, true, aiResponse.code, aiResponse.language);
+                if (aiResponse.scene_prompt) {
+                    await autoGenerateScene(aiResponse.scene_prompt);
+                }
+            }
+
+            chatInput.disabled = false;
+            sendButton.disabled = false;
+            chatInput.focus();
+        }
+
+        async function autoGenerateScene(sceneDesc) {
+            sceneSpinner.classList.remove('hidden');
+            sceneImg.classList.add('loading');
+            try {
+                const comp1Desc = getCurrentDescription(companions[0]);
+                const comp2Desc = getCurrentDescription(companions[1]);
+                const combinedPrompt = `${sceneDesc}, with ${comp1Desc} on the left, ${comp2Desc} on the right, in manhwa style`;
+                const imageUrl = await generateAIImage(combinedPrompt);
+                sceneImg.src = imageUrl;
+            } catch (error) {
+                sceneImg.src = 'https://placehold.co/480x320/1f2937/d1d5db?text=Error';
+            } finally {
+                sceneSpinner.classList.add('hidden');
+                sceneImg.classList.remove('loading');
+            }
+        }
+
+        function startGame() {
+            const name1 = nameInput1.value.trim();
+            const name2 = nameInput2.value.trim();
+            if (!name1 || !name2) return;
+
+            companions[0].name = name1;
+            companions[1].name = name2;
+            nameModal.style.display = 'none';
+            renderInventories();
+
+            const initialDesc1 = getCurrentDescription(companions[0]);
+            const initialDesc2 = getCurrentDescription(companions[1]);
+            const initialUpdates = [
+                { mood: 'neutral', image_prompt: `masterpiece, best quality, ultra-detailed, cinematic lighting. 1girl, solo, full body shot. ${initialDesc1}, named ${companions[0].name}. She has a soft, gentle smile, looking calmly and lovingly at the viewer, manhwa style.` },
+                { mood: 'neutral', image_prompt: `masterpiece, best quality, ultra-detailed, cinematic lighting. 1girl, solo, full body shot. ${initialDesc2}, named ${companions[1].name}. She has a shy smile, looking timidly at the viewer, manhwa style.` }
+            ];
+            updateStatusPanels(initialUpdates);
+            logMessage(companions[0].name, `I'm here for you, always, with all my heart.`, true);
+            logMessage(companions[1].name, `Oh... hi there. I'm a bit shy, but I'll do my best.`, true);
+            autoGenerateScene(`masterpiece, best quality, ultra-detailed, cinematic lighting. Two girls, ${initialDesc1} on the left, ${initialDesc2} on the right, standing together in a neutral setting, manhwa style.`);
+
+            // Load and display past conversation if available
+            chatHistory.forEach(msg => {
+                logMessage(msg.sender, msg.message, msg.sender !== "You");
+            });
+        }
+
+        startButton.addEventListener('click', startGame);
+        nameInput1.addEventListener('keyup', (event) => { if (event.key === 'Enter') nameInput2.focus(); });
+        nameInput2.addEventListener('keyup', (event) => { if (event.key === 'Enter') startGame(); });
+        sendButton.addEventListener('click', handleUserInput);
+        chatInput.addEventListener('keyup', (event) => { if (event.key === 'Enter') handleUserInput(); });
+        imageModelSelector.addEventListener('change', (event) => {
+            selectedImageModel = event.target.value;
+        });
+
+        codeSpaceCopy.addEventListener('click', () => {
+            navigator.clipboard.writeText(codeSpaceContent.textContent).then(() => {
+                alert('Code copied to clipboard!');
+            });
+        });
+
+        codeSpacePanel.classList.add('hidden');
+        nameInput1.focus();
+    </script>
+</body>
+</html>
