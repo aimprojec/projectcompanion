@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AI Companion Simulation</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/default.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Roboto+Mono:wght@400;700&display=swap" rel="stylesheet">
     <style>
         body {
@@ -37,7 +39,9 @@
             justify-content: center;
             align-items: center;
             background-color: #1f2937;
-            position: relative;
+            position: absolute;
+            cursor: move;
+            z-index: 100;
         }
         .scene-display {
             width: 100%;
@@ -193,13 +197,14 @@
             <button id="send-button" class="bg-violet-500 hover:bg-violet-600 text-white font-bold py-2 px-6 rounded-md transition duration-200">Send</button>
             <select id="image-model-selector" class="bg-gray-700 text-white px-3 py-2 rounded-md border border-gray-600 focus:ring-2 focus:ring-violet-400 focus:outline-none hidden sm:block">
                 <option value="imagen-3.0-generate-002" selected>Imagen 3</option>
-                <option value="gemini-2.5-flash-image-preview">Gemini Flash</option>
+                <option value="gemini-1.5-flash-latest">Gemini Flash</option>
             </select>
         </div>
-        <div id="inventory-area" class="bg-gray-800/50 rounded-lg p-4 shadow-lg border border-gray-700 flex flex-col sm:flex-row gap-4 max-h-56 overflow-y-auto">
-            <div class="w-full sm:w-1/2">
-                <h3 id="inventory-title-1" class="text-lg font-bold text-white mb-2">...'s Inventory</h3>
-                <div class="mb-2">
+        <div class="flex flex-row gap-4">
+            <div id="inventory-area" class="w-2/3 bg-gray-800/50 rounded-lg p-4 shadow-lg border border-gray-700 flex flex-col sm:flex-row gap-4 max-h-56 overflow-y-auto">
+                <div class="w-full sm:w-1/2">
+                    <h3 id="inventory-title-1" class="text-lg font-bold text-white mb-2">...'s Inventory</h3>
+                    <div class="mb-2">
                     <p class="font-mono text-sm text-gray-400">Equipped:</p>
                     <div id="equipped-items-1" class="flex flex-wrap gap-2 mt-1"></div>
                 </div>
@@ -235,6 +240,10 @@
                     <div id="changes-log-2" class="flex flex-col gap-1 mt-1 text-sm text-white overflow-y-auto max-h-20"></div>
                 </div>
             </div>
+        </div>
+        <div id="file-system-panel" class="w-1/3 bg-gray-800/50 rounded-lg p-4 shadow-lg border border-gray-700 flex flex-col max-h-56">
+            <h3 class="text-lg font-bold text-white mb-2">Virtual File System</h3>
+            <div id="file-tree" class="flex-grow overflow-y-auto text-sm font-mono"></div>
         </div>
     </div>
 
@@ -354,19 +363,22 @@
             if (selectedImageModel === 'imagen-3.0-generate-002') {
                 apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${apiKey}`;
                 payload = { instances: [{ prompt: prompt }], parameters: { "sampleCount": 1 } };
-            } else if (selectedImageModel === 'gemini-2.5-flash-image-preview') {
-                apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image-preview:generateContent?key=${apiKey}`;
-                payload = { contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseModalities: ['IMAGE'] } };
+            } else if (selectedImageModel === 'gemini-1.5-flash-latest') {
+                apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash-latest:generateContent?key=${apiKey}`;
+                payload = { contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "image/png" } };
             }
             try {
                 const response = await fetch(apiUrl, { method: 'POST', headers: headers, body: JSON.stringify(payload) });
                 if (!response.ok) throw new Error(`Image API failed with status ${response.status}: ${await response.text()}`);
-                const result = await response.json();
-                let base64Data;
-                if (selectedImageModel === 'imagen-3.0-generate-002') base64Data = result.predictions?.[0]?.bytesBase64Encoded;
-                else if (selectedImageModel === 'gemini-2.5-flash-image-preview') base64Data = result.candidates?.[0]?.content?.parts?.find(p => p.inlineData)?.inlineData?.data;
-                if (base64Data) return `data:image/png;base64,${base64Data}`;
-                else throw new Error("Invalid response structure from image generation API.");
+                if (selectedImageModel === 'imagen-3.0-generate-002') {
+                    const result = await response.json();
+                    const base64Data = result.predictions?.[0]?.bytesBase64Encoded;
+                    if (base64Data) return `data:image/png;base64,${base64Data}`;
+                } else if (selectedImageModel === 'gemini-1.5-flash-latest') {
+                    const blob = await response.blob();
+                    return URL.createObjectURL(blob);
+                }
+                throw new Error("Invalid response structure from image generation API.");
             } catch (error) {
                 console.error("Error calling image generation API:", error);
                 throw error;
@@ -398,8 +410,10 @@
                                     items: {
                                         type: 'OBJECT',
                                         properties: {
-                                            type: { type: 'STRING', enum: ['CREATE', 'EQUIP', 'UNEQUIP', 'MODIFY_ATTRIBUTE'] },
+                                            type: { type: 'STRING', enum: ['CREATE', 'EQUIP', 'UNEQUIP', 'MODIFY_ATTRIBUTE', 'CREATE_FILE', 'UPDATE_FILE', 'DELETE_FILE'] },
                                             itemName: { type: 'STRING' },
+                                            filename: { type: 'STRING' },
+                                            content: { type: 'STRING' },
                                             itemPrompt: { type: 'STRING' },
                                             attributeName: { type: 'STRING', enum: ['height', 'fitnessLevel', 'intelligence', 'strength'] },
                                             value: { type: 'NUMBER' }
@@ -487,6 +501,25 @@ Your Task:
         const codeSpaceLang = document.getElementById('code-space-lang');
         const codeSpaceContent = document.getElementById('code-space-content');
         const codeSpaceCopy = document.getElementById('code-space-copy');
+        const fileTree = document.getElementById('file-tree');
+
+        let fileSystem = {};
+
+        function renderFileSystem() {
+            fileTree.innerHTML = '';
+            for (const [filename, content] of Object.entries(fileSystem)) {
+                const fileEl = document.createElement('div');
+                fileEl.textContent = filename;
+                fileEl.className = 'cursor-pointer hover:text-violet-300';
+                fileEl.onclick = () => {
+                    codeSpaceLang.textContent = 'plaintext';
+                    codeSpaceContent.textContent = content;
+                    hljs.highlightElement(codeSpaceContent);
+                    codeSpacePanel.classList.remove('hidden');
+                };
+                fileTree.appendChild(fileEl);
+            }
+        }
 
         function updateStatusPanels(updates) {
             updates.forEach((update, index) => {
@@ -509,6 +542,7 @@ Your Task:
             if (isAI && code && language) {
                 codeSpaceLang.textContent = language;
                 codeSpaceContent.textContent = code;
+                hljs.highlightElement(codeSpaceContent);
                 codeSpacePanel.classList.remove('hidden');
 
                 textEl.className = 'inline-block max-w-xl';
@@ -667,6 +701,24 @@ Your Task:
                                     logMessage = `${action.attributeName.charAt(0).toUpperCase() + action.attributeName.slice(1)} changed from ${oldValue} to ${companion.attributes[action.attributeName]}${action.attributeName === 'height' ? 'cm' : ''}`;
                                 }
                                 break;
+                            case 'CREATE_FILE':
+                                if (action.filename && action.content) {
+                                    fileSystem[action.filename] = action.content;
+                                    logMessage = `Created file: ${action.filename}`;
+                                }
+                                break;
+                            case 'UPDATE_FILE':
+                                if (action.filename && action.content && fileSystem.hasOwnProperty(action.filename)) {
+                                    fileSystem[action.filename] = action.content;
+                                    logMessage = `Updated file: ${action.filename}`;
+                                }
+                                break;
+                            case 'DELETE_FILE':
+                                if (action.filename && fileSystem.hasOwnProperty(action.filename)) {
+                                    delete fileSystem[action.filename];
+                                    logMessage = `Deleted file: ${action.filename}`;
+                                }
+                                break;
                         }
                         if (logMessage) {
                             companion.logs.push(logMessage);
@@ -676,6 +728,7 @@ Your Task:
                 }
             });
             renderInventories();
+            renderFileSystem();
         }
 
         async function handleUserInput() {
@@ -888,6 +941,39 @@ Your Task:
 
         codeSpacePanel.classList.add('hidden');
         nameInput1.focus();
+
+        function makeDraggable(element) {
+            let pos1 = 0, pos2 = 0, pos3 = 0, pos4 = 0;
+            element.onmousedown = dragMouseDown;
+
+            function dragMouseDown(e) {
+                e = e || window.event;
+                e.preventDefault();
+                pos3 = e.clientX;
+                pos4 = e.clientY;
+                document.onmouseup = closeDragElement;
+                document.onmousemove = elementDrag;
+            }
+
+            function elementDrag(e) {
+                e = e || window.event;
+                e.preventDefault();
+                pos1 = pos3 - e.clientX;
+                pos2 = pos4 - e.clientY;
+                pos3 = e.clientX;
+                pos4 = e.clientY;
+                element.style.top = (element.offsetTop - pos2) + "px";
+                element.style.left = (element.offsetLeft - pos1) + "px";
+            }
+
+            function closeDragElement() {
+                document.onmouseup = null;
+                document.onmousemove = null;
+            }
+        }
+
+        makeDraggable(document.getElementById('emotion-display-1'));
+        makeDraggable(document.getElementById('emotion-display-2'));
     </script>
 </body>
 </html>
