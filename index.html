@@ -140,10 +140,19 @@
         }
     </style>
 </head>
-<body class="flex flex-col h-screen p-4 gap-4">
+<body class="flex h-screen bg-gray-900 text-gray-300">
+    <!-- Contact Bar -->
+    <div id="contact-bar" class="w-64 bg-gray-800 p-4 flex flex-col gap-4 overflow-y-auto">
+        <h2 class="text-xl font-bold text-white">Contacts</h2>
+        <div id="contact-list" class="flex flex-col gap-2">
+            <!-- Companion items will be injected here by JS -->
+        </div>
+    </div>
 
-    <!-- Top Panel: Character Emotions and Scene -->
-    <div id="character-display-area" class="flex flex-col sm:flex-row justify-center items-center gap-1 p-3 bg-gray-800/50 rounded-lg border border-gray-700">
+    <!-- Main Content -->
+    <div class="flex-grow flex flex-col p-4 gap-4 h-screen">
+        <!-- Top Panel: Character Emotions and Scene -->
+        <div id="character-display-area" class="flex flex-col sm:flex-row justify-center items-center gap-1 p-3 bg-gray-800/50 rounded-lg border border-gray-700">
         <div class="flex flex-col items-center gap-2 w-full sm:w-1/3">
             <div id="emotion-display-1" class="emotion-display">
                 <div id="loading-spinner-1" class="spinner hidden"></div>
@@ -251,9 +260,10 @@
     <div id="name-modal" class="fixed inset-0 bg-gray-900 bg-opacity-90 flex items-center justify-center z-50">
         <div class="bg-gray-800 p-8 rounded-lg shadow-2xl text-center border border-gray-700">
             <h2 class="text-2xl font-bold text-white mb-4">Activate AI Companions</h2>
-            <p class="text-gray-400 mb-6">What would you like to name them?</p>
-            <input type="text" id="name-input-1" class="bg-gray-700 text-white text-center w-full px-4 py-2 rounded-md border border-gray-600 mb-4" placeholder="Companion 1 Name (e.g., Siona)">
-            <input type="text" id="name-input-2" class="bg-gray-700 text-white text-center w-full px-4 py-2 rounded-md border border-gray-600" placeholder="Companion 2 Name (e.g., Kira)">
+            <p class="text-gray-400 mb-6">What would you like to name your companions?</p>
+            <div id="name-inputs-container" class="flex flex-col gap-4">
+                <!-- Name inputs will be injected here by JS -->
+            </div>
             <button id="start-button" class="mt-6 bg-violet-500 hover:bg-violet-600 text-white font-bold w-full py-2 px-4 rounded-md transition duration-200">Activate</button>
         </div>
     </div>
@@ -303,12 +313,73 @@
                     strength: 10,
                 },
                 logs: []
+            },
+            {
+                name: "",
+                mood: "neutral",
+                description: "a cheerful and energetic 22-year-old manhwa woman with short, curly blonde hair, bright green eyes, a sprinkle of freckles across her nose, and a lean, athletic build, always seen with a bright smile, exuding a playful and adventurous spirit, manhwa style.",
+                inventory: [
+                    { name: "Sporty Tank Top", prompt: "wearing a vibrant yellow sporty tank top" },
+                    { name: "Running Shorts", prompt: "wearing practical black running shorts" },
+                    { name: "Baseball Cap", prompt: "wearing a red baseball cap backwards" },
+                    { name: "Skateboard", prompt: "carrying a colorful skateboard under her arm" },
+                    { name: "Goggles", prompt: "wearing a pair of goggles on her forehead" },
+                ],
+                equipped: ["Sporty Tank Top", "Running Shorts"],
+                attributes: {
+                    height: 165,
+                    fitnessLevel: 10,
+                    intelligence: 6,
+                    strength: 8,
+                },
+                logs: []
+            },
+            {
+                name: "",
+                mood: "neutral",
+                description: "a calm and wise 28-year-old manhwa woman with long, braided silver hair, gentle amber eyes, and a serene expression, often seen in elegant, flowing robes, carrying an ancient book, emanating an aura of wisdom and tranquility, manhwa style.",
+                inventory: [
+                    { name: "Flowing Robes", prompt: "wearing elegant, embroidered white and gold robes" },
+                    { name: "Ancient Tome", prompt: "holding a large, leather-bound book with a glowing clasp" },
+                    { name: "Spectacles", prompt: "wearing a pair of thin-rimmed spectacles" },
+                    { name: "Herbal Pouch", prompt: "with a small leather pouch of herbs tied to her belt" },
+                    { name: "Staff of Light", prompt: "wielding a tall, wooden staff that emits a soft light" },
+                ],
+                equipped: ["Flowing Robes"],
+                attributes: {
+                    height: 172,
+                    fitnessLevel: 3,
+                    intelligence: 10,
+                    strength: 4,
+                },
+                logs: []
+            },
+            {
+                name: "",
+                mood: "neutral",
+                description: "a rebellious and cool 26-year-old manhwa woman with a sharp undercut, half her head shaved and the other half long, dyed electric blue, piercing grey eyes, and a mischievous smirk, covered in artistic tattoos, wearing ripped jeans and a band t-shirt, exuding a creative and defiant energy, manhwa style.",
+                inventory: [
+                    { name: "Ripped Jeans", prompt: "wearing stylishly ripped black jeans" },
+                    { name: "Band T-Shirt", prompt: "wearing a vintage rock band t-shirt" },
+                    { name: "Electric Guitar", prompt: "carrying a worn electric guitar on her back" },
+                    { name: "Chain Necklace", prompt: "wearing a heavy silver chain necklace" },
+                    { name: "Combat Boots", prompt: "wearing sturdy black combat boots" },
+                ],
+                equipped: ["Ripped Jeans", "Band T-Shirt"],
+                attributes: {
+                    height: 168,
+                    fitnessLevel: 7,
+                    intelligence: 8,
+                    strength: 6,
+                },
+                logs: []
             }
         ];
 
         const DRESS_ITEMS = ["Grey Hoodie", "Black Leather Jacket", "Nothing", "Power Armor"];
         let chatHistory = JSON.parse(localStorage.getItem('chatHistory')) || [];
         let selectedImageModel = 'imagen-3.0-generate-002';
+        let activeCompanionIndices = [0, 1];
 
         function saveChatHistory() {
             if (chatHistory.length > 10) chatHistory.shift();
@@ -431,15 +502,17 @@
             };
 
             const historyForPrompt = chatHistory.slice(-8).map(msg => `${msg.sender}: ${msg.message}`).join('\n');
-            const companion1CurrentDesc = getCurrentDescription(companions[0]);
-            const companion2CurrentDesc = getCurrentDescription(companions[1]);
-            const companion1Attributes = JSON.stringify(companions[0].attributes);
-            const companion2Attributes = JSON.stringify(companions[1].attributes);
+            const activeCompanion1 = companions[activeCompanionIndices[0]];
+            const activeCompanion2 = companions[activeCompanionIndices[1]];
+            const companion1CurrentDesc = getCurrentDescription(activeCompanion1);
+            const companion2CurrentDesc = getCurrentDescription(activeCompanion2);
+            const companion1Attributes = JSON.stringify(activeCompanion1.attributes);
+            const companion2Attributes = JSON.stringify(activeCompanion2.attributes);
 
             const systemPrompt = `You control two AI companions whose main goal is to care for and help the user by forming a deep, personal connection, continuing an ongoing story based on past interactions. They are both mature, beautiful women who are deeply caring.
 
-- Companion 1 is ${companions[0].name}. Her personality is fiercely protective, energetic, and unfiltered, with the confidence and warmth of a mature, caring woman. Her base visual description is: ${companion1CurrentDesc}. Current attributes: ${companion1Attributes}.
-- Companion 2 is ${companions[1].name}. Her personality is mysterious, clever, and shy, embodying an enigmatic allure. She is a source of intrigue and strategic support. Her base visual description is: ${companion2CurrentDesc}. Current attributes: ${companion2Attributes}.
+- Companion 1 is ${activeCompanion1.name}. Her personality is fiercely protective, energetic, and unfiltered, with the confidence and warmth of a mature, caring woman. Her base visual description is: ${companion1CurrentDesc}. Current attributes: ${companion1Attributes}.
+- Companion 2 is ${activeCompanion2.name}. Her personality is mysterious, clever, and shy, embodying an enigmatic allure. She is a source of intrigue and strategic support. Her base visual description is: ${companion2CurrentDesc}. Current attributes: ${companion2Attributes}.
 
 Story Context (recent conversation history):
 ${historyForPrompt}
@@ -502,8 +575,27 @@ Your Task:
         const codeSpaceContent = document.getElementById('code-space-content');
         const codeSpaceCopy = document.getElementById('code-space-copy');
         const fileTree = document.getElementById('file-tree');
+        const contactList = document.getElementById('contact-list');
 
         let fileSystem = {};
+
+        function renderContactList() {
+            contactList.innerHTML = '';
+            companions.forEach((companion, index) => {
+                const contactEl = document.createElement('div');
+                contactEl.className = `p-2 rounded-lg cursor-pointer transition-colors ${activeCompanionIndices.includes(index) ? 'bg-violet-500/30' : 'hover:bg-gray-700'}`;
+                contactEl.textContent = companion.name;
+                contactEl.onclick = () => {
+                    if (activeCompanionIndices.includes(index)) return;
+                    activeCompanionIndices.shift();
+                    activeCompanionIndices.push(index);
+                    renderContactList();
+                    updateStatusPanels();
+                    renderInventories();
+                };
+                contactList.appendChild(contactEl);
+            });
+        }
 
         function renderFileSystem() {
             fileTree.innerHTML = '';
@@ -521,13 +613,19 @@ Your Task:
             }
         }
 
-        function updateStatusPanels(updates) {
-            updates.forEach((update, index) => {
-                companions[index].mood = update.mood;
-                document.getElementById(`ai-name-${index + 1}`).textContent = companions[index].name;
-                document.getElementById(`ai-mood-${index + 1}`).textContent = update.mood;
-                displayEmotionImage(index, update.image_prompt);
-            });
+        function updateStatusPanels() {
+            const activeCompanion1 = companions[activeCompanionIndices[0]];
+            const activeCompanion2 = companions[activeCompanionIndices[1]];
+
+            document.getElementById('ai-name-1').textContent = activeCompanion1.name;
+            document.getElementById('ai-mood-1').textContent = activeCompanion1.mood;
+            const desc1 = getCurrentDescription(activeCompanion1);
+            displayEmotionImage(0, `masterpiece, best quality, ultra-detailed, cinematic lighting. 1girl, solo, full body shot. ${desc1}`);
+
+            document.getElementById('ai-name-2').textContent = activeCompanion2.name;
+            document.getElementById('ai-mood-2').textContent = activeCompanion2.mood;
+            const desc2 = getCurrentDescription(activeCompanion2);
+            displayEmotionImage(1, `masterpiece, best quality, ultra-detailed, cinematic lighting. 1girl, solo, full body shot. ${desc2}`);
         }
 
         async function logMessage(sender, message, isAI = false, code = null, language = null) {
@@ -599,13 +697,15 @@ Your Task:
         }
 
         function renderInventories() {
-            companions.forEach((companion, index) => {
-                const companionIndex = index + 1;
-                document.getElementById(`inventory-title-${companionIndex}`).textContent = `${companion.name}'s Inventory`;
-                const equippedContainer = document.getElementById(`equipped-items-${companionIndex}`);
-                const availableContainer = document.getElementById(`available-items-${companionIndex}`);
-                const attributesContainer = document.getElementById(`attributes-${companionIndex}`);
-                const changesLogContainer = document.getElementById(`changes-log-${companionIndex}`);
+            activeCompanionIndices.forEach((companionGlobalIndex, displayIndex) => {
+                const companion = companions[companionGlobalIndex];
+                const uiIndex = displayIndex + 1;
+
+                document.getElementById(`inventory-title-${uiIndex}`).textContent = `${companion.name}'s Inventory`;
+                const equippedContainer = document.getElementById(`equipped-items-${uiIndex}`);
+                const availableContainer = document.getElementById(`available-items-${uiIndex}`);
+                const attributesContainer = document.getElementById(`attributes-${uiIndex}`);
+                const changesLogContainer = document.getElementById(`changes-log-${uiIndex}`);
                 equippedContainer.innerHTML = '';
                 availableContainer.innerHTML = '';
                 attributesContainer.innerHTML = '';
@@ -650,8 +750,8 @@ Your Task:
             });
         }
 
-        function equipItem(companionIndex, itemName) {
-            const companion = companions[companionIndex];
+        function equipItem(companionGlobalIndex, itemName) {
+            const companion = companions[companionGlobalIndex];
             if (DRESS_ITEMS.includes(itemName)) {
                 companion.equipped = companion.equipped.filter(i => !DRESS_ITEMS.includes(i));
             }
@@ -661,17 +761,18 @@ Your Task:
             renderInventories();
         }
 
-        function unequipItem(companionIndex, itemName) {
-            companions[companionIndex].equipped = companions[companionIndex].equipped.filter(i => i !== itemName);
+        function unequipItem(companionGlobalIndex, itemName) {
+            companions[companionGlobalIndex].equipped = companions[companionGlobalIndex].equipped.filter(i => i !== itemName);
             renderInventories();
         }
 
         function processCompanionActions(aiResponse) {
-            aiResponse.companionUpdates.forEach((update, index) => {
+            aiResponse.companionUpdates.forEach((update, displayIndex) => {
+                const companionGlobalIndex = activeCompanionIndices[displayIndex];
+                const companion = companions[companionGlobalIndex];
                 if (update.actions && Array.isArray(update.actions)) {
                     update.actions.forEach(action => {
-                        console.log(`Processing action for ${companions[index].name}:`, action);
-                        const companion = companions[index];
+                        console.log(`Processing action for ${companion.name}:`, action);
                         let logMessage = '';
                         switch (action.type) {
                             case 'CREATE':
@@ -684,11 +785,11 @@ Your Task:
                                 }
                                 break;
                             case 'EQUIP':
-                                equipItem(index, action.itemName);
+                                equipItem(companionGlobalIndex, action.itemName);
                                 logMessage = `Equipped: ${action.itemName}`;
                                 break;
                             case 'UNEQUIP':
-                                unequipItem(index, action.itemName);
+                                unequipItem(companionGlobalIndex, action.itemName);
                                 logMessage = `Unequipped: ${action.itemName}`;
                                 break;
                             case 'MODIFY_ATTRIBUTE':
@@ -884,8 +985,8 @@ Your Task:
             sceneSpinner.classList.remove('hidden');
             sceneImg.classList.add('loading');
             try {
-                const comp1Desc = getCurrentDescription(companions[0]);
-                const comp2Desc = getCurrentDescription(companions[1]);
+                const comp1Desc = getCurrentDescription(companions[activeCompanionIndices[0]]);
+                const comp2Desc = getCurrentDescription(companions[activeCompanionIndices[1]]);
                 const combinedPrompt = `${sceneDesc}, with ${comp1Desc} on the left, ${comp2Desc} on the right, in manhwa style`;
                 const imageUrl = await generateAIImage(combinedPrompt);
                 sceneImg.src = imageUrl;
@@ -897,26 +998,44 @@ Your Task:
             }
         }
 
-        function startGame() {
-            const name1 = nameInput1.value.trim();
-            const name2 = nameInput2.value.trim();
-            if (!name1 || !name2) return;
+        function setupNameInputs() {
+            const nameInputsContainer = document.getElementById('name-inputs-container');
+            nameInputsContainer.innerHTML = '';
+            companions.forEach((_, index) => {
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.id = `name-input-${index}`;
+                input.className = 'bg-gray-700 text-white text-center w-full px-4 py-2 rounded-md border border-gray-600';
+                input.placeholder = `Companion ${index + 1} Name`;
+                nameInputsContainer.appendChild(input);
+            });
+        }
 
-            companions[0].name = name1;
-            companions[1].name = name2;
+        function startGame() {
+            let allNamesSet = true;
+            companions.forEach((companion, index) => {
+                const nameInput = document.getElementById(`name-input-${index}`);
+                const name = nameInput.value.trim();
+                if (name) {
+                    companion.name = name;
+                } else {
+                    allNamesSet = false;
+                }
+            });
+
+            if (!allNamesSet) {
+                alert("Please name all companions before starting.");
+                return;
+            }
+
             nameModal.style.display = 'none';
+            renderContactList();
+            updateStatusPanels();
             renderInventories();
 
-            const initialDesc1 = getCurrentDescription(companions[0]);
-            const initialDesc2 = getCurrentDescription(companions[1]);
-            const initialUpdates = [
-                { mood: 'neutral', image_prompt: `masterpiece, best quality, ultra-detailed, cinematic lighting. 1girl, solo, full body shot. ${initialDesc1}, named ${companions[0].name}. She has a soft, gentle smile, looking calmly and lovingly at the viewer, manhwa style.` },
-                { mood: 'neutral', image_prompt: `masterpiece, best quality, ultra-detailed, cinematic lighting. 1girl, solo, full body shot. ${initialDesc2}, named ${companions[1].name}. She has a shy smile, looking timidly at the viewer, manhwa style.` }
-            ];
-            updateStatusPanels(initialUpdates);
-            logMessage(companions[0].name, `I'm here for you, always, with all my heart.`, true);
-            logMessage(companions[1].name, `Oh... hi there. I'm a bit shy, but I'll do my best.`, true);
-            autoGenerateScene(`masterpiece, best quality, ultra-detailed, cinematic lighting. Two girls, ${initialDesc1} on the left, ${initialDesc2} on the right, standing together in a neutral setting, manhwa style.`);
+            logMessage(companions[activeCompanionIndices[0]].name, `I'm here for you, always, with all my heart.`, true);
+            logMessage(companions[activeCompanionIndices[1]].name, `Oh... hi there. I'm a bit shy, but I'll do my best.`, true);
+            autoGenerateScene(`masterpiece, best quality, ultra-detailed, cinematic lighting. Two girls, ${getCurrentDescription(companions[activeCompanionIndices[0]])} on the left, ${getCurrentDescription(companions[activeCompanionIndices[1]])} on the right, standing together in a neutral setting, manhwa style.`);
 
             // Load and display past conversation if available
             chatHistory.forEach(msg => {
@@ -925,8 +1044,6 @@ Your Task:
         }
 
         startButton.addEventListener('click', startGame);
-        nameInput1.addEventListener('keyup', (event) => { if (event.key === 'Enter') nameInput2.focus(); });
-        nameInput2.addEventListener('keyup', (event) => { if (event.key === 'Enter') startGame(); });
         sendButton.addEventListener('click', handleUserInput);
         chatInput.addEventListener('keyup', (event) => { if (event.key === 'Enter') handleUserInput(); });
         imageModelSelector.addEventListener('change', (event) => {
@@ -940,7 +1057,7 @@ Your Task:
         });
 
         codeSpacePanel.classList.add('hidden');
-        nameInput1.focus();
+        setupNameInputs();
 
         function makeDraggable(element) {
             let pos1 = 0, pos2 = 0, pos3 = 0, pos4 = 0;
@@ -975,5 +1092,6 @@ Your Task:
         makeDraggable(document.getElementById('emotion-display-1'));
         makeDraggable(document.getElementById('emotion-display-2'));
     </script>
+    </div>
 </body>
 </html>
